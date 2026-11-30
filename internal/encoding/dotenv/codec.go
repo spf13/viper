@@ -32,13 +32,28 @@ func (Codec) Encode(v map[string]any) ([]byte, error) {
 	var buf bytes.Buffer
 
 	for _, key := range keys {
-		_, err := buf.WriteString(fmt.Sprintf("%v=%v\n", strings.ToUpper(key), flattened[key]))
+		_, err := buf.WriteString(fmt.Sprintf("%v=%v\n", strings.ToUpper(key), encodeValue(flattened[key])))
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	return buf.Bytes(), nil
+}
+
+func encodeValue(value any) string {
+	s, ok := value.(string)
+	if !ok || !strings.ContainsAny(s, " \t\n\r#$\\\"'") {
+		return fmt.Sprintf("%v", value)
+	}
+
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `"`, `\"`)
+	s = strings.ReplaceAll(s, "\n", `\n`)
+	s = strings.ReplaceAll(s, "\r", `\r`)
+	s = strings.ReplaceAll(s, "$", `\$`)
+
+	return `"` + s + `"`
 }
 
 // Decode decodes a dotenv byte slice into a map[string]any.

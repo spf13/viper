@@ -30,6 +30,32 @@ func TestCodec_Encode(t *testing.T) {
 	assert.Equal(t, encoded, string(b))
 }
 
+func TestCodec_EncodeRoundTripSpecialCharacters(t *testing.T) {
+	codec := Codec{}
+
+	for name, want := range map[string]map[string]any{
+		"hash":     {"KEY": "value # trailing"},
+		"newline":  {"KEY": "line1\nline2"},
+		"equals":   {"KEY": "a=b"},
+		"leading":  {"KEY": " leading"},
+		"trailing": {"KEY": "trailing "},
+		"dollar":   {"KEY": "$HOME/bin"},
+		"quotes":   {"KEY": `say "hi" & 'bye'`},
+		"escape":   {"KEY": `C:\path\to\file`},
+		"tab":      {"KEY": "\tvalue\t"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, err := codec.Encode(want)
+			require.NoError(t, err)
+
+			got := map[string]any{}
+			require.NoError(t, codec.Decode(b, got))
+
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func TestCodec_Decode(t *testing.T) {
 	t.Run("OK", func(t *testing.T) {
 		codec := Codec{}
