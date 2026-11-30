@@ -8,6 +8,10 @@ import (
 // WithLogger sets a custom logger.
 func WithLogger(l *slog.Logger) Option {
 	return optionFunc(func(v *Viper) {
+		if l == nil {
+			return
+		}
+
 		v.logger = l
 	})
 }
