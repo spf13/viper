@@ -63,15 +63,10 @@ body:
       - INI
       - Other (specify below)
     multiple: true
-- type: input
-  attributes:
-    label: Repl.it link
-    description: Complete example on Repl.it reproducing the issue. [Here](https://repl.it/@sagikazarmark/Viper-example) is an example you can use.
-    placeholder: https://repl.it/@sagikazarmark/Viper-example
 - type: textarea
   attributes:
     label: Code reproducing the issue
-    description: Please provide a Repl.it link if possible.
+    description: Please provide a minimal, self-contained example that reproduces the issue.
     render: go
     placeholder: |
       package main
