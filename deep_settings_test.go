@@ -101,3 +101,32 @@ func TestAllSettingsAllocations(t *testing.T) {
 		t.Fatalf("AllSettings allocations grow too fast: depth %d = %d B, depth %d = %d B", small, smallAlloc, large, largeAlloc)
 	}
 }
+
+// A key that starts or ends with the delimiter, or that has two in a row,
+// splits into empty path elements. Such keys resolve to nothing.
+func TestKeysWithEmptyPathElements(t *testing.T) {
+	v := viper.New()
+	v.SetConfigType("yaml")
+	if err := v.ReadConfig(strings.NewReader("a: 1\nb:\n  c: 2\n")); err != nil {
+		t.Fatalf("reading config: %v", err)
+	}
+
+	if got := v.Get("a"); got != 1 {
+		t.Fatalf("Get(%q) = %v, want 1", "a", got)
+	}
+	if got := v.Get("b.c"); got != 2 {
+		t.Fatalf("Get(%q) = %v, want 2", "b.c", got)
+	}
+
+	for _, key := range []string{".", "a.", ".a", "a..b", "..b.c", "b.c.", "b..c"} {
+		if got := v.Get(key); got != nil {
+			t.Errorf("Get(%q) = %v, want nil", key, got)
+		}
+		if v.InConfig(key) {
+			t.Errorf("InConfig(%q) = true, want false", key)
+		}
+		if v.IsSet(key) {
+			t.Errorf("IsSet(%q) = true, want false", key)
+		}
+	}
+}

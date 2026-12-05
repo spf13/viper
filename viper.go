@@ -481,22 +481,21 @@ func (v *Viper) searchMap(source map[string]any, path []string) any {
 	return nil
 }
 
-// keyOffsets returns the end offset of each element in a lower-cased
-// delimited key, so prefix keys can be sliced from the key without
-// re-joining its elements for every candidate prefix.
-func keyOffsets(key, delim string) []int {
-	if len(key) == 0 {
-		return []int{0}
-	}
-	offsets := make([]int, 0, strings.Count(key, delim)+1)
-	for i := 0; i < len(key); {
-		j := strings.Index(key[i:], delim)
-		if j < 0 {
-			offsets = append(offsets, len(key))
-			break
-		}
-		offsets = append(offsets, i+j)
-		i += j + len(delim)
+// keyOffsets returns the end offset of each element of path, where path is
+// the result of splitting a lower-cased delimited key by delim, so prefix
+// keys can be sliced from the key without re-joining its elements for every
+// candidate prefix.
+//
+// Deriving the offsets from path guarantees one offset per path element,
+// even when the key starts or ends with the delimiter (which Split turns
+// into empty elements).
+func keyOffsets(path []string, delim string) []int {
+	offsets := make([]int, len(path))
+	pos := 0
+	for i, element := range path {
+		pos += len(element)
+		offsets[i] = pos
+		pos += len(delim)
 	}
 	return offsets
 }
@@ -1328,7 +1327,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 	}
 
 	// Config file next
-	val = v.searchIndexableWithPathPrefixes(v.config, lcaseKey, keyOffsets(lcaseKey, v.keyDelim), path, 0)
+	val = v.searchIndexableWithPathPrefixes(v.config, lcaseKey, keyOffsets(path, v.keyDelim), path, 0)
 	if val != nil {
 		return val
 	}
@@ -1561,7 +1560,7 @@ func (v *Viper) InConfig(key string) bool {
 	lcaseKey = v.realKey(lcaseKey)
 	path := strings.Split(lcaseKey, v.keyDelim)
 
-	return v.searchIndexableWithPathPrefixes(v.config, lcaseKey, keyOffsets(lcaseKey, v.keyDelim), path, 0) != nil
+	return v.searchIndexableWithPathPrefixes(v.config, lcaseKey, keyOffsets(path, v.keyDelim), path, 0) != nil
 }
 
 // SetDefault sets the default value for this key.
