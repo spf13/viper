@@ -481,6 +481,25 @@ func (v *Viper) searchMap(source map[string]any, path []string) any {
 	return nil
 }
 
+// keyOffsets returns the end offset of each element of path, where path is
+// the result of splitting a lower-cased delimited key by delim, so prefix
+// keys can be sliced from the key without re-joining its elements for every
+// candidate prefix.
+//
+// Deriving the offsets from path guarantees one offset per path element,
+// even when the key starts or ends with the delimiter (which Split turns
+// into empty elements).
+func keyOffsets(path []string, delim string) []int {
+	offsets := make([]int, len(path))
+	pos := 0
+	for i, element := range path {
+		pos += len(element)
+		offsets[i] = pos
+		pos += len(delim)
+	}
+	return offsets
+}
+
 // searchIndexableWithPathPrefixes recursively searches for a value for path in source map/slice.
 //
 // While searchMap() considers each path element as a single map key or slice index, this
@@ -492,21 +511,32 @@ func (v *Viper) searchMap(source map[string]any, path []string) any {
 // in their keys).
 //
 // Note: This assumes that the path entries and map keys are lower cased.
-func (v *Viper) searchIndexableWithPathPrefixes(source any, path []string) any {
-	if len(path) == 0 {
+//
+// key holds the full lower-cased delimited key path was split from and offsets
+// its per-element end offsets, so candidate prefix keys are sliced from key
+// instead of being re-joined for every attempt. start is the index of the
+// first path element the current search frame operates on.
+func (v *Viper) searchIndexableWithPathPrefixes(source any, key string, offsets []int, path []string, start int) any {
+	if len(path)-start == 0 {
 		return source
 	}
 
+	// candidate prefix keys are cut from key at these positions
+	prefixStart := 0
+	if start > 0 {
+		prefixStart = offsets[start-1] + len(v.keyDelim)
+	}
+
 	// search for path prefixes, starting from the longest one
-	for i := len(path); i > 0; i-- {
-		prefixKey := strings.ToLower(strings.Join(path[0:i], v.keyDelim))
+	for i := len(path) - start; i > 0; i-- {
+		prefixKey := strings.ToLower(key[prefixStart:offsets[start+i-1]])
 
 		var val any
 		switch sourceIndexable := source.(type) {
 		case []any:
-			val = v.searchSliceWithPathPrefixes(sourceIndexable, prefixKey, i, path)
+			val = v.searchSliceWithPathPrefixes(sourceIndexable, prefixKey, start+i, key, offsets, path)
 		case map[string]any:
-			val = v.searchMapWithPathPrefixes(sourceIndexable, prefixKey, i, path)
+			val = v.searchMapWithPathPrefixes(sourceIndexable, prefixKey, start+i, key, offsets, path)
 		}
 		if val != nil {
 			return val
@@ -525,6 +555,8 @@ func (v *Viper) searchSliceWithPathPrefixes(
 	sourceSlice []any,
 	prefixKey string,
 	pathIndex int,
+	key string,
+	offsets []int,
 	path []string,
 ) any {
 	// if the prefixKey is not a number or it is out of bounds of the slice
@@ -542,9 +574,9 @@ func (v *Viper) searchSliceWithPathPrefixes(
 
 	switch n := next.(type) {
 	case map[any]any:
-		return v.searchIndexableWithPathPrefixes(cast.ToStringMap(n), path[pathIndex:])
+		return v.searchIndexableWithPathPrefixes(cast.ToStringMap(n), key, offsets, path, pathIndex)
 	case map[string]any, []any:
-		return v.searchIndexableWithPathPrefixes(n, path[pathIndex:])
+		return v.searchIndexableWithPathPrefixes(n, key, offsets, path, pathIndex)
 	default:
 		// got a value but nested key expected, do nothing and look for next prefix
 	}
@@ -561,6 +593,8 @@ func (v *Viper) searchMapWithPathPrefixes(
 	sourceMap map[string]any,
 	prefixKey string,
 	pathIndex int,
+	key string,
+	offsets []int,
 	path []string,
 ) any {
 	next, ok := sourceMap[prefixKey]
@@ -576,9 +610,9 @@ func (v *Viper) searchMapWithPathPrefixes(
 	// Nested case
 	switch n := next.(type) {
 	case map[any]any:
-		return v.searchIndexableWithPathPrefixes(cast.ToStringMap(n), path[pathIndex:])
+		return v.searchIndexableWithPathPrefixes(cast.ToStringMap(n), key, offsets, path, pathIndex)
 	case map[string]any, []any:
-		return v.searchIndexableWithPathPrefixes(n, path[pathIndex:])
+		return v.searchIndexableWithPathPrefixes(n, key, offsets, path, pathIndex)
 	default:
 		// got a value but nested key expected, do nothing and look for next prefix
 	}
@@ -1293,7 +1327,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 	}
 
 	// Config file next
-	val = v.searchIndexableWithPathPrefixes(v.config, path)
+	val = v.searchIndexableWithPathPrefixes(v.config, lcaseKey, keyOffsets(path, v.keyDelim), path, 0)
 	if val != nil {
 		return val
 	}
@@ -1526,7 +1560,7 @@ func (v *Viper) InConfig(key string) bool {
 	lcaseKey = v.realKey(lcaseKey)
 	path := strings.Split(lcaseKey, v.keyDelim)
 
-	return v.searchIndexableWithPathPrefixes(v.config, path) != nil
+	return v.searchIndexableWithPathPrefixes(v.config, lcaseKey, keyOffsets(path, v.keyDelim), path, 0) != nil
 }
 
 // SetDefault sets the default value for this key.
