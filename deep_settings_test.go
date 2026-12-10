@@ -2,7 +2,6 @@ package viper_test
 
 import (
 	"bytes"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -77,28 +76,25 @@ func TestFlatDottedKey(t *testing.T) {
 }
 
 func TestAllSettingsAllocations(t *testing.T) {
-	const small, large = 128, 512
+	const small, large = 128, 1024
 
-	totalAlloc := func(depth int) uint64 {
+	avgAllocs := func(depth int) float64 {
 		v := readDeep(t, depth)
-		var before, after runtime.MemStats
-		runtime.GC()
-		runtime.ReadMemStats(&before)
-		_ = v.AllSettings()
-		runtime.ReadMemStats(&after)
-		return after.TotalAlloc - before.TotalAlloc
+		return testing.AllocsPerRun(10, func() {
+			_ = v.AllSettings()
+		})
 	}
 
-	smallAlloc := totalAlloc(small)
-	largeAlloc := totalAlloc(large)
-	t.Logf("depth %d = %d B, depth %d = %d B", small, smallAlloc, large, largeAlloc)
+	smallAllocs := avgAllocs(small)
+	largeAllocs := avgAllocs(large)
+	t.Logf("depth %d = %g allocs, depth %d = %g allocs", small, smallAllocs, large, largeAllocs)
 
-	// AllSettings used to allocate ~8x more memory each time the depth
-	// doubled, because the joined key path was rebuilt for every candidate
-	// prefix. Building the result map is linear in depth, so bound the
-	// growth with a generous constant factor.
-	if largeAlloc > 20*smallAlloc {
-		t.Fatalf("AllSettings allocations grow too fast: depth %d = %d B, depth %d = %d B", small, smallAlloc, large, largeAlloc)
+	// AllSettings used to rebuild the joined key path for every candidate
+	// prefix, which made its allocation count grow quadratically with the
+	// nesting depth. Building the result map is linear in depth, so bound
+	// the growth with a generous constant factor.
+	if largeAllocs > 20*smallAllocs {
+		t.Fatalf("AllSettings allocations grow too fast: depth %d = %g allocs, depth %d = %g allocs", small, smallAllocs, large, largeAllocs)
 	}
 }
 
@@ -128,5 +124,26 @@ func TestKeysWithEmptyPathElements(t *testing.T) {
 		if v.IsSet(key) {
 			t.Errorf("IsSet(%q) = true, want false", key)
 		}
+	}
+}
+
+// Candidate prefix keys are sliced from the original key with per-element
+// offsets, so a delimiter longer than one byte must survive every search
+// frame, including after the search backtracks to a shorter prefix.
+func TestMultiCharacterDelimiter(t *testing.T) {
+	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
+	v.SetConfigType("yaml")
+	if err := v.ReadConfig(strings.NewReader("a:\n b::c: 1\n")); err != nil {
+		t.Fatalf("reading config: %v", err)
+	}
+
+	if got := v.Get("a::b::c"); got != 1 {
+		t.Fatalf("Get(%q) = %v, want 1", "a::b::c", got)
+	}
+	if !v.InConfig("a::b::c") {
+		t.Fatalf("InConfig(%q) = false", "a::b::c")
+	}
+	if !v.IsSet("a::b::c") {
+		t.Fatalf("IsSet(%q) = false", "a::b::c")
 	}
 }
