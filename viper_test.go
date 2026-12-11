@@ -1325,6 +1325,7 @@ func TestBindPFlagStringToString(t *testing.T) {
 		Value    string
 	}{
 		{map[string]string{}, ""},
+		{map[string]string{"api": "http://[::1]"}, "api=http://[::1]"},
 		{map[string]string{"yo": "hi"}, "yo=hi"},
 		{map[string]string{"yo": "hi", "oh": "hi=there"}, "yo=hi,oh=hi=there"},
 		{map[string]string{"yo": ""}, "yo="},
@@ -1369,6 +1370,7 @@ func TestBindPFlagStringToInt(t *testing.T) {
 		Value    string
 	}{
 		{map[string]int{"yo": 1, "oh": 21}, "yo=1,oh=21"},
+		{map[string]int{"[::1]": 5}, "[::1]=5"},
 		{map[string]int{"yo": 100000000, "oh": 0}, "yo=100000000,oh=0"},
 		{map[string]int{}, "yo=2,oh=21.0"},
 		{map[string]int{}, "yo=,oh=20.99"},
