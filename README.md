@@ -1,40 +1,73 @@
-> ## Viper v2 Feedback
->
-> Viper is heading towards v2 and we would love to hear what _**you**_ would
-> like to see in it. Share your thoughts here:
-> https://forms.gle/R6faU74qPRPAzchZ9
->
-> **Thank you!**
+<p align="center">
+  <a href="https://viper.spf13.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/viper-logo-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset=".github/viper-logo-light.svg">
+      <img alt="Viper" src=".github/viper-logo-light.svg" width="240" height="64">
+    </picture>
+  </a>
+</p>
 
-![viper logo](https://github.com/user-attachments/assets/acae9193-2974-41f3-808d-2d433f5ada5e)
+<p align="center">
+  <strong>Go configuration with fangs</strong> — layered config from flags, env, files, and remote stores.
+</p>
 
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge-flat.svg)](https://github.com/avelino/awesome-go#configuration)
-[![run on repl.it](https://repl.it/badge/github/sagikazarmark/Viper-example)](https://repl.it/@sagikazarmark/Viper-example#main.go)
+<p align="center">
+  <a href="https://viper.spf13.com">Website</a> &middot;
+  <a href="https://viper.spf13.com/docs/">Docs</a> &middot;
+  <a href="https://pkg.go.dev/github.com/spf13/viper">Go Reference</a> &middot;
+  <a href="https://github.com/spf13/viper/network/dependents">Used by 199k+ repos</a> &middot;
+  <a href="https://github.com/sponsors/spf13">Sponsor</a>
+</p>
 
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/spf13/viper/ci.yaml?branch=master&style=flat-square)](https://github.com/spf13/viper/actions?query=workflow%3ACI)
-[![Join the chat at https://gitter.im/spf13/viper](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/spf13/viper?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
-[![Go Report Card](https://goreportcard.com/badge/github.com/spf13/viper?style=flat-square)](https://goreportcard.com/report/github.com/spf13/viper)
-![Go Version](https://img.shields.io/badge/go%20version-%3E=1.23-61CFDD.svg?style=flat-square)
-[![PkgGoDev](https://pkg.go.dev/badge/mod/github.com/spf13/viper)](https://pkg.go.dev/mod/github.com/spf13/viper)
+<p align="center">
+  <a href="https://github.com/spf13/viper/actions?query=workflow%3ACI"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/spf13/viper/ci.yaml?branch=master&style=flat-square&label=CI"></a>
+  <a href="https://pkg.go.dev/github.com/spf13/viper"><img alt="Go Reference" src="https://img.shields.io/badge/Go%20Reference-pkg.go.dev-65B32E.svg?style=flat-square&logo=go&logoColor=white"></a>
+  <a href="go.mod"><img alt="Go Version" src="https://img.shields.io/badge/go-1.23%2B-00ADD8.svg?style=flat-square&logo=go&logoColor=white"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-65B32E.svg?style=flat-square"></a>
+</p>
 
-**Go configuration with fangs!**
+## Quickstart
 
-Many Go projects are built using Viper including:
+```shell
+go get github.com/spf13/viper
+```
 
-* [Hugo](http://gohugo.io)
-* [EMC RexRay](http://rexray.readthedocs.org/en/stable/)
-* [Imgur’s Incus](https://github.com/Imgur/incus)
-* [Nanobox](https://github.com/nanobox-io/nanobox)/[Nanopack](https://github.com/nanopack)
-* [Docker Notary](https://github.com/docker/Notary)
-* [BloomApi](https://www.bloomapi.com/)
-* [doctl](https://github.com/digitalocean/doctl)
-* [Clairctl](https://github.com/jgsqware/clairctl)
-* [Mercure](https://mercure.rocks)
-* [Meshery](https://github.com/meshery/meshery)
-* [Bearer](https://github.com/bearer/bearer)
-* [Coder](https://github.com/coder/coder)
-* [Vitess](https://vitess.io/)
+```go
+package main
 
+import (
+	"fmt"
+	"strings"
+
+	"github.com/spf13/viper"
+)
+
+func main() {
+	viper.SetDefault("log.level", "info") // weakest layer
+	viper.SetConfigName("config")         // config.{yaml,json,toml,…}
+	viper.AddConfigPath(".")
+	viper.SetEnvPrefix("app") // APP_LOG_LEVEL
+	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	viper.AutomaticEnv()
+	_ = viper.ReadInConfig() // a missing file is not fatal
+	fmt.Println(viper.GetString("log.level"))
+}
+```
+
+Every key resolves through one deterministic order. Later layers never
+silently override an earlier one:
+
+| Priority | Layer | Example |
+| --- | --- | --- |
+| 1 (highest) | explicit `Set` | `viper.Set("log.level", "debug")` |
+| 2 | flags (bound) | `--log.level=debug` |
+| 3 | environment | `APP_LOG_LEVEL=debug` |
+| 4 | config file | `log: {level: debug}` |
+| 5 | remote key/value store | etcd, Consul, Firestore, NATS |
+| 6 (lowest) | defaults | `viper.SetDefault("log.level", "info")` |
+
+Full rules: <https://viper.spf13.com/docs/precedence/>
 
 ## Install
 
@@ -44,6 +77,18 @@ go get github.com/spf13/viper
 
 > **NOTE** Viper uses [Go Modules](https://go.dev/wiki/Modules) to manage dependencies.
 
+## In production
+
+| Signal | Today | Source |
+| --- | --- | --- |
+| GitHub stars | **30.7k** | [github.com/spf13/viper](https://github.com/spf13/viper) |
+| Direct Go modules importing Viper | **65k+** | [pkg.go.dev › Imported By](https://pkg.go.dev/github.com/spf13/viper?tab=importedby) |
+| Public repos depending on Viper | **199k+** | [GitHub dependents](https://github.com/spf13/viper/network/dependents) |
+
+Adopted by [Hugo](https://gohugo.io), [Docker Notary](https://github.com/docker/notary),
+[DigitalOcean doctl](https://github.com/digitalocean/doctl), [Coder](https://github.com/coder/coder),
+[Meshery](https://github.com/meshery/meshery), [Vitess](https://vitess.io),
+[Bearer](https://github.com/bearer/bearer), and [Mercure](https://mercure.rocks).
 
 ## Why use Viper?
 
@@ -793,7 +838,25 @@ Some linter violations can automatically be fixed:
 make fmt
 ```
 
+## Works together · spf13 Go ecosystem
+
+Viper resolves configuration for CLIs built on the rest of the stack.
+
+| Project | Role | Links |
+| --- | --- | --- |
+| [Cobra](https://cobra.dev) | Command and subcommand architecture | [cobra.dev](https://cobra.dev) |
+| [Viper](https://github.com/spf13/viper) | Layered configuration in one precedence order | [viper.spf13.com](https://viper.spf13.com) |
+| [pflag](https://pflag.spf13.com) | POSIX/GNU flag parsing, drop-in for `flag` | [pflag.spf13.com](https://pflag.spf13.com) |
+| [Afero](https://afero.spf13.com) | Composable filesystem abstraction | [afero.spf13.com](https://afero.spf13.com) |
+| [FileFlow](https://fileflow.spf13.com) | Safe, atomic file transfers | [fileflow.spf13.com](https://fileflow.spf13.com) |
+| [Pathologize](https://pathologize.spf13.com) | Cross-OS filename hygiene | [pathologize.spf13.com](https://pathologize.spf13.com) |
 
 ## License
 
 The project is licensed under the [MIT License](LICENSE).
+
+<p align="center">
+  <sub>Maintained by <a href="https://github.com/spf13">Steve Francia</a> and contributors &middot;
+  <a href="https://github.com/sponsors/spf13">Sponsor Viper</a> &middot;
+  <a href="https://viper.spf13.com">viper.spf13.com</a></sub>
+</p>

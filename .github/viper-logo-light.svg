@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" width="240" height="64" role="img" aria-label="Viper: Go configuration with fangs">
+  <title>Viper</title>
+  <g transform="translate(30 10)">
+    <path fill="#65B32E" d="M0 17C0 7.5 9.5 0 22 0C34.5 0 44 7.5 44 17V20C44 28.5 34 34 22 34C10 34 0 28.5 0 20Z"/>
+    <ellipse cx="15" cy="12.5" rx="5.6" ry="4.5" fill="#ffffff" stroke="#1F2328" stroke-width="1.5"/>
+    <ellipse cx="29" cy="12.5" rx="5.6" ry="4.5" fill="#ffffff" stroke="#1F2328" stroke-width="1.5"/>
+    <circle cx="16.2" cy="13.2" r="2.6" fill="#1F2328"/>
+    <circle cx="27.8" cy="13.2" r="2.6" fill="#1F2328"/>
+    <path fill="none" stroke="#1F2328" stroke-width="1.4" stroke-linecap="round" d="M14.4 24.2c4.2 1.6 11 1.6 15.2 0"/>
+    <path fill="#1F2328" d="M14.2 25h3.8l-1.9 5.4zM26 25h3.8l-1.9 5.4z"/>
+    <path fill="none" stroke="#1F2328" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M22 25.6v6.6m-2.5 3.1l2.5-3.1l2.5 3.1"/>
+  </g>
+  <g transform="translate(88 0)" fill="none" stroke="#1F2328" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 20L9.5 46L19 20"/>
+    <path d="M28.5 20v26"/>
+    <circle cx="28.5" cy="10" r="3.6" fill="#1F2328" stroke="none"/>
+    <path d="M38 20v38"/>
+    <circle cx="51" cy="33" r="13"/>
+    <path d="M71 33h26"/>
+    <path d="M97 33A13 13 0 1 0 92.4 43"/>
+    <path d="M103 20v26"/>
+    <path d="M103 31c0-8 4-11 10-11"/>
+  </g>
+</svg>
