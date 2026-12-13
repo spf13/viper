@@ -43,6 +43,8 @@ func (str UnsupportedRemoteProviderError) Error() string {
 // pull the configuration from the remote provider.
 type RemoteConfigError string
 
+const errRemoteConfigDisabled = RemoteConfigError("Enable the remote features by doing a blank import of the viper/remote package: '_ github.com/spf13/viper/remote'")
+
 // Error returns the formatted remote provider error.
 func (rce RemoteConfigError) Error() string {
 	return fmt.Sprintf("Remote Configurations Error: %s", string(rce))
@@ -200,7 +202,7 @@ func (v *Viper) WatchRemoteConfigOnChannel() error {
 // Retrieve the first found remote configuration.
 func (v *Viper) getKeyValueConfig() error {
 	if RemoteConfig == nil {
-		return RemoteConfigError("Enable the remote features by doing a blank import of the viper/remote package: '_ github.com/spf13/viper/remote'")
+		return errRemoteConfigDisabled
 	}
 
 	if len(v.remoteProviders) == 0 {
@@ -237,22 +239,36 @@ func (v *Viper) watchKeyValueConfigOnChannel() error {
 		return RemoteConfigError("No Remote Providers")
 	}
 
+	if RemoteConfig == nil {
+		return errRemoteConfigDisabled
+	}
+
 	for _, rp := range v.remoteProviders {
-		respc, _ := RemoteConfig.WatchChannel(rp)
-		// Todo: Add quit channel
-		go func(rc <-chan *RemoteResponse) {
-			for {
-				b := <-rc
-				reader := bytes.NewReader(b.Value)
-				err := v.unmarshalReader(reader, v.kvstore)
-				if err != nil {
-					v.logger.Error(fmt.Errorf("failed to unmarshal remote config: %w", err).Error())
-				}
-			}
-		}(respc)
+		responses, _ := RemoteConfig.WatchChannel(rp)
+		// A provider that failed to initialize returns a nil channel.
+		if responses == nil {
+			continue
+		}
+
+		go v.watchRemoteResponses(responses)
 		return nil
 	}
-	return RemoteConfigError("No Files Found")
+	return RemoteConfigError("No remote provider could start watching")
+}
+
+func (v *Viper) watchRemoteResponses(responses <-chan *RemoteResponse) {
+	for response := range responses {
+		if response == nil {
+			continue
+		}
+		if response.Error != nil {
+			v.logger.Error("failed to watch remote config", "error", response.Error)
+			continue
+		}
+		if err := v.unmarshalReader(bytes.NewReader(response.Value), v.kvstore); err != nil {
+			v.logger.Error("failed to unmarshal remote config", "error", err)
+		}
+	}
 }
 
 // Retrieve the first found remote configuration.
