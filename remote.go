@@ -241,8 +241,14 @@ func (v *Viper) watchKeyValueConfigOnChannel() error {
 		respc, _ := RemoteConfig.WatchChannel(rp)
 		// Todo: Add quit channel
 		go func(rc <-chan *RemoteResponse) {
-			for {
-				b := <-rc
+			for b := range rc {
+				if b == nil {
+					continue
+				}
+				if b.Error != nil {
+					v.logger.Error(fmt.Errorf("remote config watch: %w", b.Error).Error())
+					continue
+				}
 				reader := bytes.NewReader(b.Value)
 				err := v.unmarshalReader(reader, v.kvstore)
 				if err != nil {
