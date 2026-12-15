@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -37,37 +38,32 @@ func (pe ConfigParseError) Unwrap() error {
 	return pe.err
 }
 
-// toCaseInsensitiveValue checks if the value is a  map;
-// if so, create a copy and lower-case the keys recursively.
+// toCaseInsensitiveValue copies maps and slices, lower-casing map keys recursively.
 func toCaseInsensitiveValue(value any) any {
 	switch v := value.(type) {
 	case map[any]any:
 		value = copyAndInsensitiviseMap(cast.ToStringMap(v))
 	case map[string]any:
 		value = copyAndInsensitiviseMap(v)
+	case []any:
+		normalised := slices.Clone(v)
+		for index, item := range v {
+			normalised[index] = toCaseInsensitiveValue(item)
+		}
+		value = normalised
 	}
 
 	return value
 }
 
-// copyAndInsensitiviseMap behaves like insensitiviseMap, but creates a copy of
-// any map it makes case insensitive.
+// copyAndInsensitiviseMap returns a copy with lower-cased keys.
 func copyAndInsensitiviseMap(m map[string]any) map[string]any {
-	nm := make(map[string]any)
-
-	for key, val := range m {
-		lkey := strings.ToLower(key)
-		switch v := val.(type) {
-		case map[any]any:
-			nm[lkey] = copyAndInsensitiviseMap(cast.ToStringMap(v))
-		case map[string]any:
-			nm[lkey] = copyAndInsensitiviseMap(v)
-		default:
-			nm[lkey] = v
-		}
+	normalised := make(map[string]any, len(m))
+	for key, value := range m {
+		normalised[strings.ToLower(key)] = toCaseInsensitiveValue(value)
 	}
 
-	return nm
+	return normalised
 }
 
 func insensitiviseVal(val any) any {

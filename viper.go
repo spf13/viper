@@ -450,40 +450,33 @@ func (v *Viper) AddConfigPath(in string) {
 	}
 }
 
-// searchMap recursively searches for a value for path in source map.
-// Returns nil if not found.
-// Note: This assumes that the path entries and map keys are lower cased.
-func (v *Viper) searchMap(source map[string]any, path []string) any {
-	if len(path) == 0 {
-		return source
-	}
-
-	next, ok := source[path[0]]
-	if ok {
-		// Fast path
-		if len(path) == 1 {
-			return next
-		}
-
-		// Nested case
-		switch next := next.(type) {
-		case map[any]any:
-			return v.searchMap(cast.ToStringMap(next), path[1:])
+// searchPath treats each segment as one lower-cased map key or, when enabled, one slice index.
+func searchPath(source any, path []string, indexSlices bool) any {
+	for _, key := range path {
+		switch value := source.(type) {
 		case map[string]any:
-			// Type assertion is safe here since it is only reached
-			// if the type of `next` is the same as the type being asserted
-			return v.searchMap(next, path[1:])
+			source = value[key]
+		case map[any]any:
+			source = cast.ToStringMap(value)[key]
+		case []any:
+			if !indexSlices {
+				return nil
+			}
+			index, err := strconv.Atoi(key)
+			if err != nil || index < 0 || index >= len(value) {
+				return nil
+			}
+			source = value[index]
 		default:
-			// got a value but nested key expected, return "nil" for not found
 			return nil
 		}
 	}
-	return nil
+	return source
 }
 
 // searchIndexableWithPathPrefixes recursively searches for a value for path in source map/slice.
 //
-// While searchMap() considers each path element as a single map key or slice index, this
+// While searchPath considers each path element as a single map key or slice index, this
 // function searches for, and prioritizes, merged path elements.
 // e.g., if in the source, "foo" is defined with a sub-key "bar", and "foo.bar"
 // is also defined, this latter value is returned for path ["foo", "bar"].
@@ -595,7 +588,7 @@ func (v *Viper) searchMapWithPathPrefixes(
 func (v *Viper) isPathShadowedInDeepMap(path []string, m map[string]any) string {
 	var parentVal any
 	for i := 1; i < len(path); i++ {
-		parentVal = v.searchMap(m, path[0:i])
+		parentVal = searchPath(m, path[0:i], false)
 		if parentVal == nil {
 			// not found, no need to add more path elements
 			return ""
@@ -723,7 +716,7 @@ func (v *Viper) Get(key string) any {
 		// TODO(bep) this branch isn't covered by a single test.
 		valType := val
 		path := strings.Split(lcaseKey, v.keyDelim)
-		defVal := v.searchMap(v.defaults, path)
+		defVal := searchPath(v.defaults, path, true)
 		if defVal != nil {
 			valType = defVal
 		}
@@ -1210,7 +1203,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 	nested = len(path) > 1
 
 	// Set() override first
-	val = v.searchMap(v.override, path)
+	val = searchPath(v.override, path, true)
 	if val != nil {
 		return val
 	}
@@ -1302,7 +1295,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 	}
 
 	// K/V store next
-	val = v.searchMap(v.kvstore, path)
+	val = searchPath(v.kvstore, path, false)
 	if val != nil {
 		return val
 	}
@@ -1311,7 +1304,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 	}
 
 	// Default next
-	val = v.searchMap(v.defaults, path)
+	val = searchPath(v.defaults, path, true)
 	if val != nil {
 		return val
 	}
