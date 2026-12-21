@@ -53,6 +53,10 @@ func toCaseInsensitiveValue(value any) any {
 }
 
 func copyAndInsensitiviseArray(a []any) []any {
+	if a == nil {
+		return nil
+	}
+
 	na := make([]any, len(a))
 	for i, val := range a {
 		na[i] = toCaseInsensitiveValue(val)
