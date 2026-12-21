@@ -775,8 +775,9 @@ func (v *Viper) Sub(key string) *Viper {
 	}
 
 	if reflect.TypeOf(data).Kind() == reflect.Map {
-		subv.parents = append([]string(nil), v.parents...)
-		subv.parents = append(subv.parents, strings.ToLower(key))
+		subv.parents = make([]string, len(v.parents)+1)
+		copy(subv.parents, v.parents)
+		subv.parents[len(v.parents)] = strings.ToLower(key)
 		subv.automaticEnvApplied = v.automaticEnvApplied
 		subv.envPrefix = v.envPrefix
 		subv.envKeyReplacer = v.envKeyReplacer
@@ -1270,7 +1271,10 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 
 	// Env override next
 	if v.automaticEnvApplied {
-		envKey := strings.Join(append(v.parents, lcaseKey), ".")
+		envKey := lcaseKey
+		if len(v.parents) > 0 {
+			envKey = strings.Join(v.parents, ".") + "." + lcaseKey
+		}
 		// even if it hasn't been registered, if automaticEnv is used,
 		// check any Get request
 		if val, ok := v.getEnv(v.mergeWithEnvPrefix(envKey)); ok {

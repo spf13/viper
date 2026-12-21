@@ -1757,6 +1757,60 @@ func TestSubWithKeyDelimiter(t *testing.T) {
 	assert.Equal(t, "01/02/03", subv.Get("steve@hacker.com::created"))
 }
 
+func TestSubConcurrentGetAutomaticEnv(t *testing.T) {
+	v := New()
+	v.SetConfigType("yaml")
+	err := v.ReadConfig(strings.NewReader("a:\n  b:\n    c:\n      x: cfg-x\n      y: cfg-y\n"))
+	require.NoError(t, err)
+
+	v.AutomaticEnv()
+	v.SetEnvPrefix("VIPER_TEST_SUB_RACE")
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	t.Setenv("VIPER_TEST_SUB_RACE_A", "")
+	t.Setenv("VIPER_TEST_SUB_RACE_A_B", "")
+	t.Setenv("VIPER_TEST_SUB_RACE_A_B_C", "")
+	t.Setenv("VIPER_TEST_SUB_RACE_A_B_C_X", "env-x")
+	t.Setenv("VIPER_TEST_SUB_RACE_A_B_C_Y", "env-y")
+
+	subv := v.Sub("a").Sub("b").Sub("c")
+	require.NotNil(t, subv)
+	assert.Equal(t, []string{"a", "b", "c"}, subv.parents)
+	assert.Equal(t, len(subv.parents), cap(subv.parents))
+
+	const goroutines = 8
+	const iterations = 200
+	var wg sync.WaitGroup
+	errs := make(chan string, goroutines)
+
+	for g := range goroutines {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			key, want := "x", "env-x"
+			if id%2 == 1 {
+				key, want = "y", "env-y"
+			}
+			for range iterations {
+				if got := subv.GetString(key); got != want {
+					errs <- key + ": got " + got + ", want " + want
+					return
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	close(errs)
+	for msg := range errs {
+		t.Fatal(msg)
+	}
+
+	// Ensure find() never mutates spare capacity behind v.parents even if present.
+	backing := []string{"a", "b", "c", "sentinel"}
+	subv.parents = backing[:3]
+	assert.Equal(t, "env-x", subv.GetString("x"))
+	assert.Equal(t, "sentinel", backing[3])
+}
+
 var jsonWriteExpected = []byte(`{
   "batters": {
     "batter": [
