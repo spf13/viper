@@ -238,18 +238,40 @@ func (v *Viper) watchKeyValueConfigOnChannel() error {
 	}
 
 	for _, rp := range v.remoteProviders {
-		respc, _ := RemoteConfig.WatchChannel(rp)
-		// Todo: Add quit channel
-		go func(rc <-chan *RemoteResponse) {
-			for {
-				b := <-rc
+		respc, quit := RemoteConfig.WatchChannel(rp)
+		if respc == nil {
+			// viper/remote returns a nil channel when it cannot create the
+			// config manager, for example when the secret keyring cannot be
+			// opened. Returning the error here is better than returning nil
+			// and leaving a goroutine blocked on a nil channel forever.
+			return RemoteConfigError(fmt.Sprintf("Watch channel is nil for remote provider %s", rp.Endpoint()))
+		}
+
+		go func(rc <-chan *RemoteResponse, quit chan bool) {
+			defer func() {
+				if quit != nil {
+					close(quit)
+				}
+			}()
+
+			// Range, not an endless receive: the provider closes the channel
+			// when it stops, and a receive on a closed channel yields nil,
+			// which would panic on b.Value.
+			for b := range rc {
+				if b == nil {
+					continue
+				}
+				if b.Error != nil {
+					v.logger.Error(fmt.Errorf("failed to watch remote config: %w", b.Error).Error())
+					continue
+				}
 				reader := bytes.NewReader(b.Value)
 				err := v.unmarshalReader(reader, v.kvstore)
 				if err != nil {
 					v.logger.Error(fmt.Errorf("failed to unmarshal remote config: %w", err).Error())
 				}
 			}
-		}(respc)
+		}(respc, quit)
 		return nil
 	}
 	return RemoteConfigError("No Files Found")
