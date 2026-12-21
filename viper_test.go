@@ -601,6 +601,10 @@ func TestRemotePrecedence(t *testing.T) {
 	v.Set("newkey", "newvalue")
 	assert.NotEqual(t, "remote", v.Get("newkey"))
 	assert.Equal(t, "newvalue", v.Get("newkey"))
+
+	v.kvstore["legacy"] = map[any]any{"host": "example.com", "hosts": []any{"example.com"}}
+	assert.Equal(t, "example.com", v.Get("legacy.host"))
+	assert.Nil(t, v.Get("legacy.hosts.0"))
 }
 
 func TestEnv(t *testing.T) {
@@ -2354,6 +2358,65 @@ func TestCaseInsensitiveSet(t *testing.T) {
 	assert.Equal(t, "A", v.Get("given1.bar.abc"))
 	_, ok = m1["Foo"]
 	assert.True(t, ok)
+}
+
+func TestCaseInsensitiveSetSlice(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		set  func(*Viper, string, any)
+	}{
+		{"Set", (*Viper).Set},
+		{"SetDefault", (*Viper).SetDefault},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := map[string]any{"Host": "example.com", "Site": map[string]any{"Name": "nested"}, "Site.Name": "literal"}
+			tls := map[any]any{"Enabled": true}
+			servers := []any{server, []any{tls}, "Fallback", []any(nil), []any{}}
+
+			v := New()
+			test.set(v, "Servers", servers)
+			test.set(v, "Nested", map[string]any{"Servers": servers})
+
+			for _, key := range []string{"servers", "nested.servers"} {
+				assert.Equal(t, "example.com", v.Get(key+".0.host"), key)
+				assert.Equal(t, "nested", v.Get(key+".0.site.name"), key)
+				assert.Equal(t, true, v.Get(key+".1.0.enabled"), key)
+				assert.Equal(t, "Fallback", v.Get(key+".2"), key)
+				assert.Equal(t, []any(nil), v.Get(key+".3"), key)
+				assert.Equal(t, []any{}, v.Get(key+".4"), key)
+				assert.Nil(t, v.Get(key+".missing"))
+				assert.Nil(t, v.Get(key+".-1"))
+				assert.Nil(t, v.Get(key+".5"))
+			}
+			assert.Equal(t, []any{
+				map[string]any{"Host": "example.com", "Site": map[string]any{"Name": "nested"}, "Site.Name": "literal"},
+				[]any{map[any]any{"Enabled": true}},
+				"Fallback",
+				[]any(nil),
+				[]any{},
+			}, servers)
+
+			server["host"] = "other.example.com"
+			servers[2] = "changed"
+			assert.Equal(t, "example.com", v.Get("servers.0.host"))
+			assert.Equal(t, "Fallback", v.Get("servers.2"))
+		})
+	}
+}
+
+func TestSetSlicePrecedence(t *testing.T) {
+	v := New()
+	v.SetConfigType("yaml")
+	require.NoError(t, v.ReadConfig(strings.NewReader("servers:\n  - Host: file.example.com\n    Port: \"443\"\n  - Host: backup.example.com\n")))
+
+	v.SetDefault("servers", []any{map[string]any{"Host": "default.example.com", "Port": 80}})
+	assert.Equal(t, "file.example.com", v.Get("servers.0.host"))
+	v.SetTypeByDefaultValue(true)
+	assert.Equal(t, 443, v.Get("servers.0.port"))
+
+	v.Set("servers", []any{map[string]any{"Host": "override.example.com"}})
+	assert.Equal(t, "override.example.com", v.Get("servers.0.host"))
+	assert.Nil(t, v.Get("servers.1.host"))
 }
 
 func TestParseNested(t *testing.T) {
