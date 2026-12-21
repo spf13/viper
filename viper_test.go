@@ -1441,6 +1441,8 @@ func TestSizeInBytes(t *testing.T) {
 		"43 MB":          43 * (1 << 20),
 		"10mb":           10 * (1 << 20),
 		"1gb":            1 << 30,
+		"5b":             5,
+		"9B":             9,
 	}
 
 	for str, expected := range input {

@@ -155,7 +155,7 @@ func parseSizeInBytes(sizeStr string) uint {
 
 	if lastChar > 0 {
 		if sizeStr[lastChar] == 'b' || sizeStr[lastChar] == 'B' {
-			if lastChar > 1 {
+			if lastChar > 0 {
 				switch unicode.ToLower(rune(sizeStr[lastChar-1])) {
 				case 'k':
 					multiplier = 1 << 10
