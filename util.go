@@ -45,9 +45,23 @@ func toCaseInsensitiveValue(value any) any {
 		value = copyAndInsensitiviseMap(cast.ToStringMap(v))
 	case map[string]any:
 		value = copyAndInsensitiviseMap(v)
+	case []any:
+		value = copyAndInsensitiviseArray(v)
 	}
 
 	return value
+}
+
+func copyAndInsensitiviseArray(a []any) []any {
+	if a == nil {
+		return nil
+	}
+
+	na := make([]any, len(a))
+	for i, val := range a {
+		na[i] = toCaseInsensitiveValue(val)
+	}
+	return na
 }
 
 // copyAndInsensitiviseMap behaves like insensitiviseMap, but creates a copy of
@@ -62,6 +76,8 @@ func copyAndInsensitiviseMap(m map[string]any) map[string]any {
 			nm[lkey] = copyAndInsensitiviseMap(cast.ToStringMap(v))
 		case map[string]any:
 			nm[lkey] = copyAndInsensitiviseMap(v)
+		case []any:
+			nm[lkey] = copyAndInsensitiviseArray(v)
 		default:
 			nm[lkey] = v
 		}

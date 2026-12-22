@@ -84,3 +84,48 @@ func TestAbsPathify(t *testing.T) {
 		assert.Equal(t, test.output, got)
 	}
 }
+
+func TestCopyAndInsensitiviseMapWithNestedSlices(t *testing.T) {
+	given := map[string]any{
+		"Foo": []any{
+			map[string]any{"Bar": "baz"},
+		},
+	}
+
+	got := copyAndInsensitiviseMap(given)
+
+	assert.Equal(t, map[string]any{
+		"foo": []any{
+			map[string]any{"bar": "baz"},
+		},
+	}, got)
+}
+
+func TestCopyAndInsensitiviseMapWithDeeplyNestedSlices(t *testing.T) {
+	given := map[string]any{
+		"Foo": []any{
+			[]any{
+				map[any]any{"Bar": "baz"},
+			},
+		},
+	}
+
+	got := copyAndInsensitiviseMap(given)
+
+	assert.Equal(t, map[string]any{
+		"foo": []any{
+			[]any{
+				map[string]any{"bar": "baz"},
+			},
+		},
+	}, got)
+}
+
+func TestCopyAndInsensitiviseArrayKeepsNilSlice(t *testing.T) {
+	var given []any
+
+	assert.Nil(t, copyAndInsensitiviseArray(given))
+
+	got := copyAndInsensitiviseMap(map[string]any{"Foo": given})
+	assert.Nil(t, got["foo"])
+}
