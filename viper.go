@@ -1384,7 +1384,8 @@ func readAsCSV(val string) ([]string, error) {
 // mostly copied from pflag's implementation of this operation here https://github.com/spf13/pflag/blob/master/string_to_string.go#L79
 // alterations are: errors are swallowed, map[string]any is returned in order to enable cast.ToStringMap.
 func stringToStringConv(val string) any {
-	val = strings.Trim(val, "[]")
+	val = strings.TrimPrefix(val, "[")
+	val = strings.TrimSuffix(val, "]")
 	// An empty string would cause an empty map
 	if val == "" {
 		return map[string]any{}
@@ -1408,7 +1409,8 @@ func stringToStringConv(val string) any {
 // mostly copied from pflag's implementation of this operation here https://github.com/spf13/pflag/blob/d5e0c0615acee7028e1e2740a11102313be88de1/string_to_int.go#L68
 // alterations are: errors are swallowed, map[string]any is returned in order to enable cast.ToStringMap.
 func stringToIntConv(val string) any {
-	val = strings.Trim(val, "[]")
+	val = strings.TrimPrefix(val, "[")
+	val = strings.TrimSuffix(val, "]")
 	// An empty string would cause an empty map
 	if val == "" {
 		return map[string]any{}
