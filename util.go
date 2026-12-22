@@ -45,9 +45,22 @@ func toCaseInsensitiveValue(value any) any {
 		value = copyAndInsensitiviseMap(cast.ToStringMap(v))
 	case map[string]any:
 		value = copyAndInsensitiviseMap(v)
+	case []any:
+		value = copyAndInsensitiviseSlice(v)
 	}
 
 	return value
+}
+
+// copyAndInsensitiviseSlice copies a slice, lower-casing the keys of any
+// maps it contains (recursively), mirroring insensitiveArray for values
+// read from config files.
+func copyAndInsensitiviseSlice(a []any) []any {
+	na := make([]any, len(a))
+	for i, val := range a {
+		na[i] = toCaseInsensitiveValue(val)
+	}
+	return na
 }
 
 // copyAndInsensitiviseMap behaves like insensitiviseMap, but creates a copy of
@@ -62,6 +75,8 @@ func copyAndInsensitiviseMap(m map[string]any) map[string]any {
 			nm[lkey] = copyAndInsensitiviseMap(cast.ToStringMap(v))
 		case map[string]any:
 			nm[lkey] = copyAndInsensitiviseMap(v)
+		case []any:
+			nm[lkey] = copyAndInsensitiviseSlice(v)
 		default:
 			nm[lkey] = v
 		}

@@ -2718,3 +2718,16 @@ func skipWindows(t *testing.T) {
 		t.Skip("Skip test on Windows")
 	}
 }
+
+func TestSetSliceOfMapsCaseInsensitive(t *testing.T) {
+	v := New()
+	v.Set("Items", []any{map[string]any{"Name": "a"}})
+	assert.Equal(t, []any{map[string]any{"name": "a"}}, v.Get("items"))
+
+	v.SetDefault("Nested", map[string]any{
+		"Items": []any{map[string]any{"Name": "b"}},
+	})
+	assert.Equal(t, map[string]any{
+		"items": []any{map[string]any{"name": "b"}},
+	}, v.Get("nested"))
+}
