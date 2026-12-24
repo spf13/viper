@@ -1254,8 +1254,8 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 		case "durationSlice":
 			s := strings.TrimPrefix(flag.ValueString(), "[")
 			s = strings.TrimSuffix(s, "]")
-			slice := strings.Split(s, ",")
-			return cast.ToDurationSlice(slice)
+			res, _ := readAsCSV(s)
+			return cast.ToDurationSlice(res)
 		case "stringToString":
 			return stringToStringConv(flag.ValueString())
 		case "stringToInt":
@@ -1360,8 +1360,8 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 			case "durationSlice":
 				s := strings.TrimPrefix(flag.ValueString(), "[")
 				s = strings.TrimSuffix(s, "]")
-				slice := strings.Split(s, ",")
-				return cast.ToDurationSlice(slice)
+				res, _ := readAsCSV(s)
+				return cast.ToDurationSlice(res)
 			default:
 				return flag.ValueString()
 			}

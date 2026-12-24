@@ -1249,6 +1249,52 @@ func TestSliceFlagsReturnCorrectType(t *testing.T) {
 	assert.IsType(t, []time.Duration{}, all["duration"])
 }
 
+type emptyDurationSliceFlag struct {
+	name    string
+	changed bool
+}
+
+func (f emptyDurationSliceFlag) HasChanged() bool    { return f.changed }
+func (f emptyDurationSliceFlag) Name() string        { return f.name }
+func (f emptyDurationSliceFlag) ValueString() string { return "[]" }
+func (f emptyDurationSliceFlag) ValueType() string   { return "durationSlice" }
+
+func TestBindPFlagsDurationSlice(t *testing.T) {
+	tests := []struct {
+		Expected []time.Duration
+		Value    string
+	}{
+		{[]time.Duration{}, ""},
+		{[]time.Duration{time.Second}, "1s"},
+		{[]time.Duration{2 * time.Second, 3 * time.Minute}, "2s,3m"},
+	}
+
+	for _, testValue := range tests {
+		v := New()
+		flagSet := pflag.NewFlagSet("test", pflag.ContinueOnError)
+		flagSet.DurationSlice("durationslice", testValue.Expected, "test")
+
+		err := v.BindPFlags(flagSet)
+		assert.NoError(t, err)
+
+		// Default value (unchanged flag)
+		assert.Equal(t, testValue.Expected, v.Get("durationslice"))
+
+		// Explicitly set flag value
+		if testValue.Value != "" {
+			err = flagSet.Parse([]string{"--durationslice=" + testValue.Value})
+			assert.NoError(t, err)
+			assert.Equal(t, testValue.Expected, v.Get("durationslice"))
+		}
+	}
+
+	// Explicitly changed flag with empty durationSlice value
+	v := New()
+	err := v.BindFlagValue("durationslice", emptyDurationSliceFlag{name: "durationslice", changed: true})
+	assert.NoError(t, err)
+	assert.Equal(t, []time.Duration{}, v.Get("durationslice"))
+}
+
 func TestBindPFlagsIntSlice(t *testing.T) {
 	tests := []struct {
 		Expected []int
