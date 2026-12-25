@@ -657,6 +657,32 @@ func (v *Viper) isPathShadowedInAutoEnv(path []string) string {
 	return ""
 }
 
+// isPathShadowedInBoundEnv makes sure the given path is not shadowed somewhere
+// in bound environment variables.
+// e.g., if "foo.bar" is bound to a set environment variable, it shadows
+// "foo.bar.baz" in a lower-priority source.
+func (v *Viper) isPathShadowedInBoundEnv(path []string) string {
+	if len(v.env) == 0 {
+		return ""
+	}
+
+	for i := 1; i < len(path); i++ {
+		parentKey := strings.Join(path[:i], v.keyDelim)
+		envkeys, ok := v.env[parentKey]
+		if !ok {
+			continue
+		}
+
+		for _, envkey := range envkeys {
+			if _, ok := v.getEnv(envkey); ok {
+				return parentKey
+			}
+		}
+	}
+
+	return ""
+}
+
 // SetTypeByDefaultValue enables or disables the inference of a key value's
 // type when the Get function is used based upon a key's default value as
 // opposed to the value returned based on the normal fetch logic.
@@ -1288,7 +1314,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 			}
 		}
 	}
-	if nested && v.isPathShadowedInFlatMap(path, v.env) != "" {
+	if nested && v.isPathShadowedInBoundEnv(path) != "" {
 		return nil
 	}
 
