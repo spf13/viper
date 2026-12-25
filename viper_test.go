@@ -2675,6 +2675,97 @@ func TestFlagShadow(t *testing.T) {
 	assert.Equal(t, "", v.GetString("foo.bar1.bar2"))
 }
 
+func TestBoundEnvShadow(t *testing.T) {
+	t.Run("set env shadows config and defaults", func(t *testing.T) {
+		v := New()
+		v.SetConfigType("yaml")
+		require.NoError(t, v.ReadConfig(strings.NewReader("foo:\n  bar1:\n    bar2: from-config\n")))
+		v.SetDefault("foo.bar1.bar3", "from-default")
+
+		require.NoError(t, v.BindEnv("foo.bar1", "TEST_BOUND_ENV_SHADOW"))
+		t.Setenv("TEST_BOUND_ENV_SHADOW", "from-env")
+
+		assert.Equal(t, "from-env", v.GetString("foo.bar1"))
+		assert.Nil(t, v.Get("foo.bar1.bar2"))
+		assert.False(t, v.IsSet("foo.bar1.bar2"))
+		assert.Nil(t, v.Get("foo.bar1.bar3"))
+		assert.False(t, v.IsSet("foo.bar1.bar3"))
+	})
+
+	t.Run("unset env does not shadow config or defaults", func(t *testing.T) {
+		v := New()
+		v.SetConfigType("yaml")
+		require.NoError(t, v.ReadConfig(strings.NewReader("foo:\n  bar1:\n    bar2: from-config\n")))
+		v.SetDefault("foo.bar1.bar3", "from-default")
+
+		require.NoError(t, v.BindEnv("foo.bar1", "TEST_BOUND_ENV_UNSET"))
+
+		assert.Equal(t, "from-config", v.GetString("foo.bar1.bar2"))
+		assert.True(t, v.IsSet("foo.bar1.bar2"))
+		assert.Equal(t, "from-default", v.GetString("foo.bar1.bar3"))
+		assert.True(t, v.IsSet("foo.bar1.bar3"))
+	})
+
+	t.Run("empty env respects AllowEmptyEnv", func(t *testing.T) {
+		v := New()
+		v.SetDefault("foo.bar1.bar2", "from-default")
+		require.NoError(t, v.BindEnv("foo.bar1", "TEST_BOUND_ENV_EMPTY"))
+		t.Setenv("TEST_BOUND_ENV_EMPTY", "")
+
+		assert.Equal(t, "from-default", v.GetString("foo.bar1.bar2"))
+		assert.True(t, v.IsSet("foo.bar1.bar2"))
+
+		v.AllowEmptyEnv(true)
+		assert.Equal(t, "", v.GetString("foo.bar1"))
+		assert.Nil(t, v.Get("foo.bar1.bar2"))
+		assert.False(t, v.IsSet("foo.bar1.bar2"))
+	})
+
+	t.Run("fallback bound env shadows nested key", func(t *testing.T) {
+		v := New()
+		v.SetDefault("foo.bar1.bar2", "from-default")
+		require.NoError(t, v.BindEnv("foo.bar1", "TEST_BOUND_ENV_PRIMARY", "TEST_BOUND_ENV_FALLBACK"))
+		t.Setenv("TEST_BOUND_ENV_FALLBACK", "from-fallback")
+
+		assert.Equal(t, "from-fallback", v.GetString("foo.bar1"))
+		assert.Nil(t, v.Get("foo.bar1.bar2"))
+		assert.False(t, v.IsSet("foo.bar1.bar2"))
+	})
+
+	t.Run("prefix and replacer with single-arg BindEnv", func(t *testing.T) {
+		v := New()
+		v.SetEnvPrefix("app")
+		v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+		v.SetDefault("foo.bar1.bar2", "from-default")
+		require.NoError(t, v.BindEnv("foo.bar1"))
+		t.Setenv("APP_FOO_BAR1", "from-env")
+
+		assert.Equal(t, "from-env", v.GetString("foo.bar1"))
+		assert.Nil(t, v.Get("foo.bar1.bar2"))
+		assert.False(t, v.IsSet("foo.bar1.bar2"))
+	})
+
+	t.Run("custom key delimiter", func(t *testing.T) {
+		v := NewWithOptions(KeyDelimiter("::"))
+		v.SetDefault("foo::bar1::bar2", "from-default")
+		require.NoError(t, v.BindEnv("foo::bar1", "TEST_BOUND_ENV_DELIM"))
+		t.Setenv("TEST_BOUND_ENV_DELIM", "from-env")
+
+		assert.Equal(t, "from-env", v.GetString("foo::bar1"))
+		assert.Nil(t, v.Get("foo::bar1::bar2"))
+		assert.False(t, v.IsSet("foo::bar1::bar2"))
+	})
+
+	t.Run("higher-priority override is not shadowed", func(t *testing.T) {
+		v := New()
+		v.Set("foo.bar1.bar2", "from-override")
+		require.NoError(t, v.BindEnv("foo.bar1", "TEST_BOUND_ENV_OVERRIDE"))
+		t.Setenv("TEST_BOUND_ENV_OVERRIDE", "from-env")
+
+		assert.Equal(t, "from-override", v.GetString("foo.bar1.bar2"))
+	})
+}
+
 func BenchmarkGetBool(b *testing.B) {
 	key := "BenchmarkGetBool"
 	v = New()
