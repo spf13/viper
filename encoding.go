@@ -116,10 +116,16 @@ func (r *DefaultCodecRegistry) init() {
 //
 // Format is case-insensitive.
 func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) error {
-	r.init()
+	if codec == nil {
+		return errors.New("codec cannot be nil")
+	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	if r.codecs == nil {
+		r.codecs = map[string]Codec{}
+	}
 
 	r.codecs[strings.ToLower(format)] = codec
 
