@@ -63,31 +63,41 @@ func (v *Viper) findConfigFileOld() (string, error) {
 	v.logger.Info("searching for config in paths", "paths", v.configPaths)
 
 	for _, cp := range v.configPaths {
-		file := v.searchInPath(cp)
-		if file != "" {
-			return file, nil
+		file, err := v.searchInPath(cp)
+		if err != nil || file != "" {
+			return file, err
 		}
 	}
 	return "", ConfigFileNotFoundError{name: v.configName, locations: v.configPaths}
 }
 
-func (v *Viper) searchInPath(in string) (filename string) {
+func (v *Viper) searchInPath(in string) (string, error) {
 	v.logger.Debug("searching for config in path", "path", in)
 	for _, ext := range SupportedExts {
-		v.logger.Debug("checking if file exists", "file", filepath.Join(in, v.configName+"."+ext))
-		if b, _ := exists(v.fs, filepath.Join(in, v.configName+"."+ext)); b {
-			v.logger.Debug("found file", "file", filepath.Join(in, v.configName+"."+ext))
-			return filepath.Join(in, v.configName+"."+ext)
+		filename := filepath.Join(in, v.configName+"."+ext)
+		v.logger.Debug("checking if file exists", "file", filename)
+		found, err := exists(v.fs, filename)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			v.logger.Debug("found file", "file", filename)
+			return filename, nil
 		}
 	}
 
 	if v.configType != "" {
-		if b, _ := exists(v.fs, filepath.Join(in, v.configName)); b {
-			return filepath.Join(in, v.configName)
+		filename := filepath.Join(in, v.configName)
+		found, err := exists(v.fs, filename)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return filename, nil
 		}
 	}
 
-	return ""
+	return "", nil
 }
 
 // exists checks if file exists.

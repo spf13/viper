@@ -355,6 +355,39 @@ func TestGetConfigFile(t *testing.T) {
 	})
 }
 
+type statErrorFS struct {
+	afero.Fs
+	name string
+}
+
+func (fs statErrorFS) Stat(name string) (os.FileInfo, error) {
+	if name == fs.name {
+		return nil, &os.PathError{Op: "stat", Path: name, Err: os.ErrPermission}
+	}
+	return fs.Fs.Stat(name)
+}
+
+func TestReadInConfigStatError(t *testing.T) {
+	for _, name := range []string{"config.yaml", "config"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			fs := statErrorFS{afero.NewMemMapFs(), filepath.Join(dir, name)}
+			v := New()
+			v.SetFs(fs)
+			v.AddConfigPath(dir)
+			if name == "config" {
+				v.SetConfigType("yaml")
+			}
+
+			// A lower-priority file must not hide an unreadable candidate.
+			fallback := t.TempDir()
+			require.NoError(t, afero.WriteFile(fs, filepath.Join(fallback, "config.yaml"), []byte("value: 1"), 0o600))
+			v.AddConfigPath(fallback)
+			require.ErrorIs(t, v.ReadInConfig(), os.ErrPermission)
+		})
+	}
+}
+
 func TestReadInConfig(t *testing.T) {
 	t.Run("config file set", func(t *testing.T) {
 		fs := afero.NewMemMapFs()
