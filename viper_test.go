@@ -1796,6 +1796,26 @@ var jsonWriteExpected = []byte(`{
 // name: steve
 // `)
 
+func TestWriteConfigEncodingFailure(t *testing.T) {
+	fs := afero.NewMemMapFs()
+	v := New()
+	v.SetFs(fs)
+	v.Set("invalid", make(chan int)) // JSON cannot encode channels.
+
+	const original = `{"enabled":true}`
+	require.NoError(t, afero.WriteFile(fs, "config.json", []byte(original), 0o600))
+
+	var marshalErr ConfigMarshalError
+	require.ErrorAs(t, v.WriteConfigAs("config.json"), &marshalErr)
+	got, err := afero.ReadFile(fs, "config.json")
+	require.NoError(t, err)
+	assert.Equal(t, original, string(got))
+
+	require.ErrorAs(t, v.SafeWriteConfigAs("new.json"), &marshalErr)
+	_, err = fs.Stat("new.json")
+	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
 func TestWriteConfig(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	testCases := map[string]struct {

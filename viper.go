@@ -1725,7 +1725,11 @@ func (v *Viper) WriteConfigTo(w io.Writer) error {
 		return UnsupportedConfigError(format)
 	}
 
-	return v.marshalWriter(w, format)
+	data, err := v.marshalConfig(format)
+	if err != nil {
+		return err
+	}
+	return writeConfigData(w, data)
 }
 
 // SafeWriteConfigAs writes current configuration to a given filename if it does not exist.
@@ -1761,6 +1765,12 @@ func (v *Viper) writeConfig(filename string, force bool) error {
 	if v.config == nil {
 		v.config = make(map[string]any)
 	}
+	// Encode before opening the file so a marshal error cannot truncate it.
+	data, err := v.marshalConfig(configType)
+	if err != nil {
+		return err
+	}
+
 	flags := os.O_CREATE | os.O_TRUNC | os.O_WRONLY
 	if !force {
 		flags |= os.O_EXCL
@@ -1771,7 +1781,7 @@ func (v *Viper) writeConfig(filename string, force bool) error {
 	}
 	defer f.Close()
 
-	if err := v.marshalWriter(f, configType); err != nil {
+	if err := writeConfigData(f, data); err != nil {
 		return err
 	}
 
@@ -1812,24 +1822,23 @@ func (v *Viper) unmarshalReader(in io.Reader, c map[string]any) error {
 }
 
 // Marshal a map into Writer.
-func (v *Viper) marshalWriter(w io.Writer, configType string) error {
-	c := v.AllSettings()
-
+func (v *Viper) marshalConfig(configType string) ([]byte, error) {
 	encoder, err := v.encoderRegistry.Encoder(configType)
 	if err != nil {
-		return ConfigMarshalError{err}
+		return nil, ConfigMarshalError{err}
 	}
 
-	b, err := encoder.Encode(c)
+	data, err := encoder.Encode(v.AllSettings())
 	if err != nil {
+		return nil, ConfigMarshalError{err}
+	}
+	return data, nil
+}
+
+func writeConfigData(w io.Writer, data []byte) error {
+	if _, err := w.Write(data); err != nil {
 		return ConfigMarshalError{err}
 	}
-
-	_, err = w.Write(b)
-	if err != nil {
-		return ConfigMarshalError{err}
-	}
-
 	return nil
 }
 
