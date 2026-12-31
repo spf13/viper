@@ -843,6 +843,31 @@ func TestAliasesOfAliases(t *testing.T) {
 	assert.Equal(t, "Checking Case", v.Get("FOO"))
 }
 
+func TestRegisterAliasToExistingAlias(t *testing.T) {
+	for _, source := range []string{"config", "remote", "default", "override"} {
+		t.Run(source, func(t *testing.T) {
+			v := New()
+			switch source {
+			case "config":
+				require.NoError(t, v.MergeConfigMap(map[string]any{"legacy": "value"}))
+			case "remote":
+				v.kvstore["legacy"] = "value"
+			case "default":
+				v.SetDefault("legacy", "value")
+			case "override":
+				v.Set("legacy", "value")
+			}
+
+			v.RegisterAlias("middle", "current")
+			v.RegisterAlias("legacy", "Middle")
+
+			for _, key := range []string{"legacy", "middle", "current"} {
+				assert.Equal(t, "value", v.Get(key), key)
+			}
+		})
+	}
+}
+
 func TestRecursiveAliases(t *testing.T) {
 	v := New()
 	v.Set("baz", "bat")
