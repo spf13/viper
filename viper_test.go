@@ -2718,3 +2718,28 @@ func skipWindows(t *testing.T) {
 		t.Skip("Skip test on Windows")
 	}
 }
+
+type stubFlagValue struct {
+	name string
+}
+
+func (s stubFlagValue) HasChanged() bool    { return false }
+func (s stubFlagValue) Name() string        { return s.name }
+func (s stubFlagValue) ValueString() string { return "" }
+func (s stubFlagValue) ValueType() string   { return "string" }
+
+type stubFlagValueSet struct {
+	flags []FlagValue
+}
+
+func (s stubFlagValueSet) VisitAll(fn func(FlagValue)) {
+	for _, f := range s.flags {
+		fn(f)
+	}
+}
+
+func TestBindFlagValuesNilFlagReturnsError(t *testing.T) {
+	v := New()
+	err := v.BindFlagValues(stubFlagValueSet{flags: []FlagValue{nil, stubFlagValue{name: "valid"}}})
+	assert.Error(t, err)
+}
