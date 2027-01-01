@@ -1249,6 +1249,16 @@ func TestSliceFlagsReturnCorrectType(t *testing.T) {
 	assert.IsType(t, []time.Duration{}, all["duration"])
 }
 
+func TestEmptyDurationSliceFlagReturnsEmptySlice(t *testing.T) {
+	flagSet := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	flagSet.DurationSlice("duration", []time.Duration{}, "")
+
+	v := New()
+	v.BindPFlags(flagSet)
+
+	assert.Equal(t, []time.Duration{}, v.Get("duration"))
+}
+
 func TestBindPFlagsIntSlice(t *testing.T) {
 	tests := []struct {
 		Expected []int
