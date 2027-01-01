@@ -84,6 +84,31 @@ func TestDefaultCodecRegistry(t *testing.T) {
 		}
 	})
 
+	t.Run("NilCodec", func(t *testing.T) {
+		registry := NewCodecRegistry()
+
+		err := registry.RegisterCodec("myformat", nil)
+		require.Error(t, err)
+
+		_, err = registry.Encoder("myformat")
+		require.Error(t, err)
+
+		_, err = registry.Decoder("myformat")
+		require.Error(t, err)
+
+		// Registering a nil codec must not shadow a built-in codec.
+		err = registry.RegisterCodec("json", nil)
+		require.Error(t, err)
+
+		encoder, err := registry.Encoder("json")
+		require.NoError(t, err)
+		assert.NotNil(t, encoder)
+
+		decoder, err := registry.Decoder("json")
+		require.NoError(t, err)
+		assert.NotNil(t, decoder)
+	})
+
 	t.Run("OverrideDefault", func(t *testing.T) {
 		registry := NewCodecRegistry()
 
