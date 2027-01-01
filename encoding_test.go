@@ -102,4 +102,53 @@ func TestDefaultCodecRegistry(t *testing.T) {
 
 		assert.Equal(t, c, decoder)
 	})
+
+	t.Run("NilCodec", func(t *testing.T) {
+		registry := NewCodecRegistry()
+
+		err := registry.RegisterCodec("myformat", nil)
+		require.Error(t, err)
+
+		encoder, err := registry.Encoder("myformat")
+		require.Error(t, err)
+		assert.Nil(t, encoder)
+
+		decoder, err := registry.Decoder("myformat")
+		require.Error(t, err)
+		assert.Nil(t, decoder)
+
+		err = registry.RegisterCodec("yaml", nil)
+		require.Error(t, err)
+
+		encoder, err = registry.Encoder("yaml")
+		require.NoError(t, err)
+		assert.NotNil(t, encoder)
+
+		decoder, err = registry.Decoder("yaml")
+		require.NoError(t, err)
+		assert.NotNil(t, decoder)
+	})
+
+	t.Run("StoredNilCodecIsIgnored", func(t *testing.T) {
+		registry := NewCodecRegistry()
+
+		registry.codecs["myformat"] = nil
+		registry.codecs["yaml"] = nil
+
+		encoder, err := registry.Encoder("myformat")
+		require.Error(t, err)
+		assert.Nil(t, encoder)
+
+		decoder, err := registry.Decoder("myformat")
+		require.Error(t, err)
+		assert.Nil(t, decoder)
+
+		encoder, err = registry.Encoder("yaml")
+		require.NoError(t, err)
+		assert.NotNil(t, encoder)
+
+		decoder, err = registry.Decoder("yaml")
+		require.NoError(t, err)
+		assert.NotNil(t, decoder)
+	})
 }
