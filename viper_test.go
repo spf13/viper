@@ -835,6 +835,28 @@ func TestAllKeysWithEnv(t *testing.T) {
 	assert.ElementsMatch(t, []string{"id", "foo.bar"}, v.AllKeys())
 }
 
+func TestAllKeysAndAllSettingsOverriddenScalarDefault(t *testing.T) {
+	for range 20 {
+		v := New()
+		v.SetDefault("a", "default-scalar")
+		v.SetConfigType("yaml")
+		require.NoError(t, v.ReadConfig(strings.NewReader("a:\n  c: from-config\n")))
+		v.Set("a.b", "from-override")
+
+		assert.ElementsMatch(t, []string{"a.b", "a.c"}, v.AllKeys())
+		assert.Equal(t, map[string]any{
+			"a": map[string]any{
+				"b": "from-override",
+				"c": "from-config",
+			},
+		}, v.AllSettings())
+
+		// Calling AllSettings must not mutate v.override in place.
+		require.NoError(t, v.ReadConfig(strings.NewReader("a:\n  c: updated-config\n")))
+		assert.Equal(t, "updated-config", v.GetString("a.c"))
+	}
+}
+
 func TestAliasesOfAliases(t *testing.T) {
 	v := New()
 	v.Set("Title", "Checking Case")
