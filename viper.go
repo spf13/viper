@@ -1119,11 +1119,18 @@ func BindFlagValues(flags FlagValueSet) error { return v.BindFlagValues(flags) }
 // name as the config key.
 func (v *Viper) BindFlagValues(flags FlagValueSet) (err error) {
 	flags.VisitAll(func(flag FlagValue) {
+		if err != nil {
+			return
+		}
+		if flag == nil {
+			err = v.BindFlagValue("", nil)
+			return
+		}
 		if err = v.BindFlagValue(flag.Name(), flag); err != nil {
 			return
 		}
 	})
-	return nil
+	return err
 }
 
 // BindFlagValue binds a specific key to a FlagValue.
