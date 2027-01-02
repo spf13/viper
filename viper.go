@@ -641,6 +641,22 @@ func (v *Viper) isPathShadowedInFlatMap(path []string, mi any) string {
 	return ""
 }
 
+// isPathShadowedInPFlags makes sure the given path is not shadowed by a
+// changed flag on a prefix of the path.
+// e.g., if "foo.bar" is set via a changed flag, it “shadows”
+//
+//	"foo.bar.baz" in a lower-priority map
+func (v *Viper) isPathShadowedInPFlags(path []string) string {
+	var parentKey string
+	for i := 1; i < len(path); i++ {
+		parentKey = strings.Join(path[0:i], v.keyDelim)
+		if flag, ok := v.pflags[parentKey]; ok && flag.HasChanged() {
+			return parentKey
+		}
+	}
+	return ""
+}
+
 // isPathShadowedInAutoEnv makes sure the given path is not shadowed somewhere
 // in the environment, when automatic env is on.
 // e.g., if "foo.bar" has a value in the environment, it “shadows”
@@ -1264,7 +1280,7 @@ func (v *Viper) find(lcaseKey string, flagDefault bool) any {
 			return flag.ValueString()
 		}
 	}
-	if nested && v.isPathShadowedInFlatMap(path, v.pflags) != "" {
+	if nested && v.isPathShadowedInPFlags(path) != "" {
 		return nil
 	}
 
