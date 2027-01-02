@@ -2675,6 +2675,21 @@ func TestFlagShadow(t *testing.T) {
 	assert.Equal(t, "", v.GetString("foo.bar1.bar2"))
 }
 
+func TestUnchangedFlagDoesNotShadowNestedKeys(t *testing.T) {
+	v := New()
+	v.SetConfigType("yaml")
+	require.NoError(t, v.ReadConfig(strings.NewReader("foo:\n  bar: from-config\n")))
+
+	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	flags.String("foo", "flag-default", "")
+	// flag is NOT changed (not passed on CLI)
+	require.NoError(t, v.BindPFlags(flags))
+
+	assert.Equal(t, map[string]any{"bar": "from-config"}, v.Get("foo"))
+	assert.Equal(t, "from-config", v.GetString("foo.bar"))
+	assert.True(t, v.IsSet("foo.bar"))
+}
+
 func BenchmarkGetBool(b *testing.B) {
 	key := "BenchmarkGetBool"
 	v = New()
