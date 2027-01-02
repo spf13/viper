@@ -1969,14 +1969,15 @@ func AllKeys() []string { return v.AllKeys() }
 // Nested keys are returned with a v.keyDelim separator.
 func (v *Viper) AllKeys() []string {
 	m := map[string]bool{}
+	prefixes := map[string]bool{}
 	// add all paths, by order of descending priority to ensure correct shadowing
-	m = v.flattenAndMergeMap(m, castMapStringToMapInterface(v.aliases), "")
-	m = v.flattenAndMergeMap(m, v.override, "")
-	m = v.mergeFlatMap(m, castMapFlagToMapInterface(v.pflags))
-	m = v.mergeFlatMap(m, castMapStringSliceToMapInterface(v.env))
-	m = v.flattenAndMergeMap(m, v.config, "")
-	m = v.flattenAndMergeMap(m, v.kvstore, "")
-	m = v.flattenAndMergeMap(m, v.defaults, "")
+	m = v.flattenAndMergeMapWithPrefixes(m, prefixes, castMapStringToMapInterface(v.aliases), "")
+	m = v.flattenAndMergeMapWithPrefixes(m, prefixes, v.override, "")
+	m = v.mergeFlatMapWithPrefixes(m, prefixes, castMapFlagToMapInterface(v.pflags))
+	m = v.mergeFlatMapWithPrefixes(m, prefixes, castMapStringSliceToMapInterface(v.env))
+	m = v.flattenAndMergeMapWithPrefixes(m, prefixes, v.config, "")
+	m = v.flattenAndMergeMapWithPrefixes(m, prefixes, v.kvstore, "")
+	m = v.flattenAndMergeMapWithPrefixes(m, prefixes, v.defaults, "")
 
 	// convert set of paths to list
 	a := make([]string, 0, len(m))
@@ -1994,6 +1995,20 @@ func (v *Viper) AllKeys() []string {
 //
 // The resulting set of paths is merged to the given shadow set at the same time.
 func (v *Viper) flattenAndMergeMap(shadow map[string]bool, m map[string]any, prefix string) map[string]bool {
+	return v.flattenAndMergeMapWithPrefixes(shadow, nil, m, prefix)
+}
+
+func (v *Viper) recordKeyPrefixes(prefixes map[string]bool, key string) {
+	if prefixes == nil {
+		return
+	}
+	path := strings.Split(key, v.keyDelim)
+	for i := 1; i < len(path); i++ {
+		prefixes[strings.Join(path[:i], v.keyDelim)] = true
+	}
+}
+
+func (v *Viper) flattenAndMergeMapWithPrefixes(shadow, prefixes map[string]bool, m map[string]any, prefix string) map[string]bool {
 	if shadow != nil && prefix != "" && shadow[prefix] {
 		// prefix is shadowed => nothing more to flatten
 		return shadow
@@ -2015,11 +2030,17 @@ func (v *Viper) flattenAndMergeMap(shadow map[string]bool, m map[string]any, pre
 			m2 = cast.ToStringMap(val)
 		default:
 			// immediate value
-			shadow[strings.ToLower(fullKey)] = true
+			lowerKey := strings.ToLower(fullKey)
+			if prefixes != nil && prefixes[lowerKey] {
+				// shadowed by nested keys in a higher-priority layer
+				continue
+			}
+			shadow[lowerKey] = true
+			v.recordKeyPrefixes(prefixes, lowerKey)
 			continue
 		}
 		// recursively merge to shadow map
-		shadow = v.flattenAndMergeMap(shadow, m2, fullKey)
+		shadow = v.flattenAndMergeMapWithPrefixes(shadow, prefixes, m2, fullKey)
 	}
 	return shadow
 }
@@ -2027,10 +2048,18 @@ func (v *Viper) flattenAndMergeMap(shadow map[string]bool, m map[string]any, pre
 // mergeFlatMap merges the given maps, excluding values of the second map
 // shadowed by values from the first map.
 func (v *Viper) mergeFlatMap(shadow map[string]bool, m map[string]any) map[string]bool {
+	return v.mergeFlatMapWithPrefixes(shadow, nil, m)
+}
+
+func (v *Viper) mergeFlatMapWithPrefixes(shadow, prefixes map[string]bool, m map[string]any) map[string]bool {
 	// scan keys
 outer:
 	for k := range m {
-		path := strings.Split(k, v.keyDelim)
+		lowerKey := strings.ToLower(k)
+		if prefixes != nil && prefixes[lowerKey] {
+			continue
+		}
+		path := strings.Split(lowerKey, v.keyDelim)
 		// scan intermediate paths
 		var parentKey string
 		for i := 1; i < len(path); i++ {
@@ -2041,7 +2070,8 @@ outer:
 			}
 		}
 		// add key
-		shadow[strings.ToLower(k)] = true
+		shadow[lowerKey] = true
+		v.recordKeyPrefixes(prefixes, lowerKey)
 	}
 	return shadow
 }
